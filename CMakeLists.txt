@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "my_ili9341_lvgl.c"
         "src/lcd_panel.c"
+        "src/lcd_touch.c"
     
     INCLUDE_DIRS
         "include"
