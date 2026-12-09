@@ -10,6 +10,9 @@
 #define LCD_HOST SPI2_HOST
 #define TOUCH_HOST SPI3_HOST
 
+#define LVGL_TASK_MAX_DELAY_MS 500
+#define LVGL_TASK_MIN_DELAY_MS (1000 / CONFIG_FREERTOS_HZ)
+
 extern _lock_t lvgl_api_lock;
 
 esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display);

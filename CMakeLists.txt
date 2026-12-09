@@ -3,6 +3,7 @@ idf_component_register(
         "my_ili9341_lvgl.c"
         "src/lcd_panel.c"
         "src/lcd_touch.c"
+        "src/lvgl_port.c"
     
     INCLUDE_DIRS
         "include"
