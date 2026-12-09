@@ -5,6 +5,7 @@
 #include "driver/spi_common.h"
 #include "esp_err.h"
 #include "esp_lcd_io_spi.h"
+#include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_dev.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_types.h"
@@ -108,16 +109,49 @@ static esp_err_t install_lcd_panel(void){
     return ESP_OK;
 }
 
+static esp_err_t deinit_lcd_panel(void){
+    esp_err_t err;
+    if(panel_handle != NULL){
+        err = esp_lcd_panel_del(panel_handle);
+        if(err == ESP_OK){
+            panel_handle = NULL;
+        } else {
+            ESP_LOGE(TAG, "panel handle delete failed");
+            return err;
+        }
+    }
+    
+    if(panel_handle == NULL && io_handle != NULL){
+        err = esp_lcd_panel_io_del(io_handle);
+        if(err == ESP_OK){
+            io_handle = NULL;
+        } else {
+            ESP_LOGE(TAG, "panel io delete failed");
+            return err;
+        }
+    }
+    return ESP_OK;
+}
+
 esp_err_t init_lcd_panel(void){
     esp_err_t err = install_panel_io();
+    esp_err_t deinit_err;
     if(err != ESP_OK) {
         ESP_LOGE(TAG, "install_panel_io failed");
+        deinit_err = deinit_lcd_panel();
+        if(deinit_err != ESP_OK){
+            ESP_LOGE(TAG, "lcd panel deinit failed: %s", esp_err_to_name(deinit_err));
+        }
         return err;
     }
 
     err = install_lcd_panel();
     if(err != ESP_OK) {
         ESP_LOGE(TAG, "install_lcd_panel failed");
+        deinit_err = deinit_lcd_panel();
+        if(deinit_err != ESP_OK){
+            ESP_LOGE(TAG, "lcd panel deinit failed: %s", esp_err_to_name(deinit_err));
+        }
         return err;
     }
     return ESP_OK;
