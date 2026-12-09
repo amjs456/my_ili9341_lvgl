@@ -47,3 +47,26 @@ menu "ILI9341 SPI configuration"
     int "ILI9341 TOUCH CLK"
     default 21
 endmenu
+
+menu "LCD Panel configuration"
+    config LCD_H_RES
+    int "LCD H RES"
+    default 320
+
+    config LCD_V_RES
+    int "LCD V RES"
+    default 240
+
+    config LCD_PIXEL_CLOCK_HZ
+    int "LCD PIXEL CLOCK HZ"
+    default 10000000
+
+    config LCD_CMD_BITS
+    int "LCD CMD BITS"
+    default 8
+
+    config LCD_PARAM_BITS
+    int "LCD PARAM BITS"
+    default 8
+
+endmenu

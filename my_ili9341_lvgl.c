@@ -1,11 +1,11 @@
 #include "my_ili9341_lvgl.h"
 
+#include "lcd_panel.h"
+
 #include "display/lv_display.h"
 #include "draw/sw/lv_draw_sw_utils.h"
-#include "esp_check.h"
 #include "driver/spi_common.h"
-#include "driver/spi_master.h"
-#include "driver/gpio.h"
+
 #include "esp_err.h"
 #include "esp_lcd_io_spi.h"
 #include "esp_lcd_panel_dev.h"
@@ -31,14 +31,6 @@
 #include <sys/param.h>
 #include <sys/unistd.h>
 
-#define LCD_HOST SPI2_HOST
-#define TOUCH_HOST SPI3_HOST
-
-#define LCD_PIXEL_CLOCK_HZ (80 * 1000 * 1000)
-#define LCD_H_RES 320
-#define LCD_V_RES 240
-#define LCD_CMD_BITS 8
-#define LCD_PARAM_BITS 8
 
 #define LVGL_DRAW_BUF_LINES 20
 #define LVGL_TICK_PERIOD_MS 1
@@ -48,132 +40,9 @@
 static const char *TAG = "my_ili9341_lvgl";
 
 _lock_t lvgl_api_lock;
-
-static spi_bus_config_t bus_config = {
-    .sclk_io_num = CONFIG_ILI9341_SPI_SCK_GPIO,
-    .mosi_io_num = CONFIG_ILI9341_SPI_MOSI_GPIO,
-    .miso_io_num = CONFIG_ILI9341_SPI_MISO_GPIO,
-    .quadhd_io_num = -1,
-    .quadwp_io_num = -1,
-    .max_transfer_sz = LCD_H_RES * 80 * sizeof(uint16_t),
-};
-
-
 esp_lcd_panel_io_handle_t io_handle = NULL;
-
-static esp_lcd_panel_io_spi_config_t io_config = {
-    .dc_gpio_num = CONFIG_ILI9341_SPI_DC_GPIO,
-    .cs_gpio_num = CONFIG_ILI9341_SPI_CS_GPIO,
-    .pclk_hz = LCD_PIXEL_CLOCK_HZ,
-    .lcd_cmd_bits = LCD_CMD_BITS,
-    .lcd_param_bits = LCD_PARAM_BITS,
-    .spi_mode = 0,
-    .trans_queue_depth = 10,
-};
-
 esp_lcd_panel_handle_t panel_handle = NULL;
 
-static esp_lcd_panel_dev_config_t panel_config = {
-    .reset_gpio_num = CONFIG_ILI9341_SPI_RST_GPIO,
-    .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_BGR,
-    .bits_per_pixel = 16,
-};
-
-static spi_bus_config_t touch_bus_config = {
-    .sclk_io_num = CONFIG_ILI9341_TOUCH_CLK,
-    .mosi_io_num = CONFIG_ILI9341_TOUCH_DIN,
-    .miso_io_num = CONFIG_ILI9341_TOUCH_DO,
-    .quadhd_io_num = -1,
-    .quadwp_io_num = -1,
-    .max_transfer_sz = 64,
-};
-
-static esp_lcd_panel_io_handle_t tp_io_handle = NULL;
-static esp_lcd_touch_handle_t tp = NULL;
-
-static esp_lcd_touch_config_t tp_cfg = {
-    .x_max = LCD_H_RES,
-    .y_max = LCD_V_RES,
-    .rst_gpio_num = -1,
-    .int_gpio_num = -1,
-    .flags = {
-        .swap_xy = 1,
-        .mirror_x = 0,
-        .mirror_y = 0,
-    }
-};
-
-static esp_err_t init_spi_bus(void){
-    esp_err_t err = spi_bus_initialize(LCD_HOST, &bus_config, SPI_DMA_CH_AUTO);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "spi_bus_initialize failed: %s", esp_err_to_name(err));
-        return err;
-    }
-    return ESP_OK;
-}
-
-static esp_err_t install_panel_io(void){
-    esp_err_t err = esp_lcd_new_panel_io_spi(LCD_HOST, &io_config, &io_handle);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_new_panel_io_spi failed: %s", esp_err_to_name(err));
-        return err;
-    }
-    return ESP_OK;
-}
-
-static esp_err_t install_lcd_panel(void){
-    esp_err_t err = esp_lcd_new_panel_ili9341(io_handle, &panel_config, &panel_handle);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_new_panel_ili9341 failed: %s", esp_err_to_name(err));
-        return err;
-    }
-
-    err = esp_lcd_panel_reset(panel_handle);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_panel_reset failed: %s", esp_err_to_name(err));
-        return err;
-    }
-
-    err = esp_lcd_panel_init(panel_handle);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_panel_init failed: %s", esp_err_to_name(err));
-        return err;
-    }
-
-    err = esp_lcd_panel_swap_xy(panel_handle, true);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_panel_swap_xy failed: %s", esp_err_to_name(err));
-        return err;
-    }
-
-    err = esp_lcd_panel_mirror(panel_handle, true, true);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_panel_mirror failed: %s", esp_err_to_name(err));
-        return err;
-    }
-
-    err = esp_lcd_panel_disp_on_off(panel_handle, true);
-    if(err != ESP_OK){
-        ESP_LOGE(TAG, "esp_lcd_panel_disp_on_off failed");
-        return err;
-    }
-    return ESP_OK;
-}
-
-static esp_err_t init_lcd_panel(void){
-    esp_err_t err = install_panel_io();
-    if(err != ESP_OK) {
-        ESP_LOGE(TAG, "install_panel_io failed");
-        return err;
-    }
-
-    err = install_lcd_panel();
-    if(err != ESP_OK) {
-        ESP_LOGE(TAG, "install_lcd_panel failed");
-        return err;
-    }
-    return ESP_OK;
-}
 
 void my_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map){
     esp_lcd_panel_handle_t panel_handle = lv_display_get_user_data(disp);
@@ -234,12 +103,12 @@ static esp_err_t init_lvgl(lv_display_t **out_display){
         return ESP_ERR_INVALID_ARG;
     }
     lv_init();
-    *out_display = lv_display_create(LCD_H_RES, LCD_V_RES);
+    *out_display = lv_display_create(CONFIG_LCD_H_RES, CONFIG_LCD_V_RES);
 
     if(*out_display == NULL){
         return ESP_ERR_NO_MEM;
     }
-    size_t draw_buffer_sz = LCD_H_RES * LVGL_DRAW_BUF_LINES * sizeof(lv_color16_t);
+    size_t draw_buffer_sz = CONFIG_LCD_H_RES * LVGL_DRAW_BUF_LINES * sizeof(lv_color16_t);
 
     void *buf1 = spi_bus_dma_memory_alloc(LCD_HOST, draw_buffer_sz, 0);
     if(buf1 == NULL){
@@ -263,6 +132,32 @@ static esp_err_t init_lvgl(lv_display_t **out_display){
 
     return ESP_OK;
 }
+
+
+static esp_lcd_panel_io_handle_t tp_io_handle = NULL;
+static esp_lcd_touch_handle_t tp = NULL;
+
+static esp_lcd_touch_config_t tp_cfg = {
+    .x_max = CONFIG_LCD_H_RES,
+    .y_max = CONFIG_LCD_V_RES,
+    .rst_gpio_num = -1,
+    .int_gpio_num = -1,
+    .flags = {
+        .swap_xy = 1,
+        .mirror_x = 0,
+        .mirror_y = 0,
+    }
+};
+
+
+static spi_bus_config_t touch_bus_config = {
+    .sclk_io_num = CONFIG_ILI9341_TOUCH_CLK,
+    .mosi_io_num = CONFIG_ILI9341_TOUCH_DIN,
+    .miso_io_num = CONFIG_ILI9341_TOUCH_DO,
+    .quadhd_io_num = -1,
+    .quadwp_io_num = -1,
+    .max_transfer_sz = 64,
+};
 
 esp_err_t lcd_touch_install(){
     esp_err_t err = spi_bus_initialize(TOUCH_HOST, &touch_bus_config, SPI_DMA_CH_AUTO);
@@ -308,7 +203,6 @@ static void my_touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data){
         data->state = LV_INDEV_STATE_RELEASED;
     }
 }
-
 
 static esp_err_t register_lvgl_touch(lv_display_t *display){
     lv_indev_t *indev = lv_indev_create();
