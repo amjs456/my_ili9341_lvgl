@@ -23,6 +23,8 @@ static const char *TAG = "lcd_panel";
 extern esp_lcd_panel_io_handle_t io_handle;
 extern esp_lcd_panel_handle_t panel_handle;
 
+static bool spi_bus_initialized = false;
+
 static spi_bus_config_t bus_config = {
     .sclk_io_num = CONFIG_ILI9341_SPI_SCK_GPIO,
     .mosi_io_num = CONFIG_ILI9341_SPI_MOSI_GPIO,
@@ -52,12 +54,13 @@ static esp_lcd_panel_dev_config_t panel_config = {
 
 
 
-esp_err_t init_spi_bus(void){
+static esp_err_t init_spi_bus(void){
     esp_err_t err = spi_bus_initialize(LCD_HOST, &bus_config, SPI_DMA_CH_AUTO);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "spi_bus_initialize failed: %s", esp_err_to_name(err));
         return err;
     }
+    spi_bus_initialized = true;
     return ESP_OK;
 }
 
@@ -109,7 +112,7 @@ static esp_err_t install_lcd_panel(void){
     return ESP_OK;
 }
 
-static esp_err_t deinit_lcd_panel(void){
+static esp_err_t uninstall_lcd_panel(void){
     esp_err_t err;
     if(panel_handle != NULL){
         err = esp_lcd_panel_del(panel_handle);
@@ -133,43 +136,63 @@ static esp_err_t deinit_lcd_panel(void){
     return ESP_OK;
 }
 
+
 static esp_err_t deinit_spi_bus(void){
+    if(!spi_bus_initialized){
+        return ESP_OK;
+    }
+
     esp_err_t err = spi_bus_free(LCD_HOST);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "spi bus deinit failed: %s", esp_err_to_name(err));
         return err;
     }
+    spi_bus_initialized = false;
     return ESP_OK;
 }
 
+
+esp_err_t deinit_lcd_panel(void){
+    esp_err_t err;
+
+    err = uninstall_lcd_panel();
+    if(err != ESP_OK){
+        return err;
+    }
+
+    return deinit_spi_bus();
+}
+
+
+
 esp_err_t init_lcd_panel(void){
-    esp_err_t err = install_panel_io();
-    esp_err_t deinit_err;
+    esp_err_t err = init_spi_bus();
+    if(err != ESP_OK) {
+        ESP_LOGE(TAG, "init_spi_bus failed");
+        return err;
+    }
+
+    err = install_panel_io();
+    
     if(err != ESP_OK) {
         ESP_LOGE(TAG, "install_panel_io failed");
-        deinit_err = deinit_lcd_panel();
-        if(deinit_err != ESP_OK){
-            ESP_LOGE(TAG, "lcd panel deinit failed: %s", esp_err_to_name(deinit_err));
-        }
-        deinit_err = deinit_spi_bus();
-        if(deinit_err != ESP_OK){
-            ESP_LOGE(TAG, "spi bus deinit failed");
-        }
-        return err;
+        goto cleanup;
     }
 
     err = install_lcd_panel();
     if(err != ESP_OK) {
         ESP_LOGE(TAG, "install_lcd_panel failed");
+        goto cleanup;
+    }
+    return ESP_OK;
+
+cleanup:
+    {
+        esp_err_t deinit_err;
         deinit_err = deinit_lcd_panel();
         if(deinit_err != ESP_OK){
             ESP_LOGE(TAG, "lcd panel deinit failed: %s", esp_err_to_name(deinit_err));
         }
-        deinit_err = deinit_spi_bus();
-        if(deinit_err != ESP_OK){
-            ESP_LOGE(TAG, "spi bus deinit failed");
-        }
         return err;
     }
-    return ESP_OK;
 }

@@ -35,14 +35,8 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
     }
 
     *out_display = NULL;
-    
-    esp_err_t err = init_spi_bus();
-    if(err != ESP_OK) {
-        ESP_LOGE(TAG, "init_spi_bus failed");
-        return err;
-    }
 
-    err = init_lcd_panel();
+    esp_err_t err = init_lcd_panel();
     if(err != ESP_OK){
         ESP_LOGE(TAG, "init_lcd_panel failed");
         return err;
