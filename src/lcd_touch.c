@@ -16,8 +16,16 @@
 
 static const char *TAG = "lcd_touch";
 
-extern esp_lcd_panel_io_handle_t tp_io_handle;
-extern esp_lcd_touch_handle_t tp;
+static esp_lcd_panel_io_handle_t tp_io_handle;
+static esp_lcd_touch_handle_t tp;
+
+esp_lcd_panel_io_handle_t get_tp_io_handle(){
+    return tp_io_handle;
+}
+
+esp_lcd_touch_handle_t get_tp(){
+    return tp;
+}
 
 static esp_lcd_touch_config_t tp_cfg = {
     .x_max = CONFIG_LCD_H_RES,

@@ -25,8 +25,8 @@ _lock_t lvgl_api_lock;
 esp_lcd_panel_io_handle_t io_handle;
 esp_lcd_panel_handle_t panel_handle;
 
-esp_lcd_panel_io_handle_t tp_io_handle = NULL;
-esp_lcd_touch_handle_t tp = NULL;
+esp_lcd_panel_io_handle_t tp_io_handle ;
+esp_lcd_touch_handle_t tp;
 
 
 esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
@@ -51,7 +51,8 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
         return err;
     }
 
-    
+    tp_io_handle = get_tp_io_handle();
+    tp = get_tp();
 
     err = init_lvgl(out_display);
     if(err != ESP_OK){
