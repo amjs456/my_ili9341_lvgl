@@ -22,8 +22,8 @@
 static const char *TAG = "my_ili9341_lvgl";
 
 _lock_t lvgl_api_lock;
-esp_lcd_panel_io_handle_t io_handle = NULL;
-esp_lcd_panel_handle_t panel_handle = NULL;
+esp_lcd_panel_io_handle_t io_handle;
+esp_lcd_panel_handle_t panel_handle;
 
 esp_lcd_panel_io_handle_t tp_io_handle = NULL;
 esp_lcd_touch_handle_t tp = NULL;
@@ -41,6 +41,9 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
         ESP_LOGE(TAG, "init_lcd_panel failed");
         return err;
     }
+
+    io_handle = get_lcd_panel_io_handle();
+    panel_handle = get_lcd_panel_handle();
 
     err = lcd_touch_install();
     if(err != ESP_OK){

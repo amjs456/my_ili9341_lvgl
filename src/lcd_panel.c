@@ -20,10 +20,18 @@
 static const char *TAG = "lcd_panel";
 
 
-extern esp_lcd_panel_io_handle_t io_handle;
-extern esp_lcd_panel_handle_t panel_handle;
+static esp_lcd_panel_io_handle_t io_handle;
+static esp_lcd_panel_handle_t panel_handle;
 
 static bool spi_bus_initialized = false;
+
+esp_lcd_panel_io_handle_t get_lcd_panel_io_handle(){
+    return io_handle;
+}
+
+esp_lcd_panel_handle_t get_lcd_panel_handle(){
+    return panel_handle;
+}
 
 static spi_bus_config_t bus_config = {
     .sclk_io_num = CONFIG_ILI9341_SPI_SCK_GPIO,
