@@ -7,6 +7,7 @@
 
 esp_lcd_panel_io_handle_t get_tp_io_handle(void);
 esp_lcd_touch_handle_t get_tp(void);
-esp_err_t lcd_touch_install();
+esp_err_t lcd_touch_install(void);
+esp_err_t lcd_touch_uninstall(void);
 
 #endif
