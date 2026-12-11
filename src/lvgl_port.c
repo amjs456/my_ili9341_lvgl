@@ -35,6 +35,8 @@ extern esp_lcd_panel_handle_t panel_handle;
 
 extern esp_lcd_touch_handle_t tp;
 
+static esp_timer_handle_t lvgl_tick_timer = NULL;
+
 
 static void my_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map){
     esp_lcd_panel_handle_t panel_handle = lv_display_get_user_data(disp);
@@ -61,12 +63,41 @@ static bool notify_lvgl_flush_ready(esp_lcd_panel_io_handle_t panel_io, esp_lcd_
     return false;
 }
 
+
+static esp_err_t uninstall_lvgl_tick_timer(){
+    if(lvgl_tick_timer == NULL){
+        return ESP_OK;
+    }
+
+    esp_err_t err;
+
+    if(esp_timer_is_active(lvgl_tick_timer)){
+        err = esp_timer_stop(lvgl_tick_timer);
+        if(err != ESP_OK){
+            ESP_LOGE(TAG, "timer stop failed");
+            return err;
+        }
+    }
+
+    if(lvgl_tick_timer != NULL){
+        err = esp_timer_delete(lvgl_tick_timer);
+        if(err != ESP_OK){
+            ESP_LOGE(TAG, "timer delete failed");
+            return err;
+        }
+    }
+    
+    lvgl_tick_timer = NULL;
+    
+    return ESP_OK;
+}
+
 static esp_err_t install_lvgl_tick_timer(lv_display_t *out_display) {
     const esp_timer_create_args_t lvgl_tick_timer_args = {
         .callback = &increase_lvgl_tick,
         .name = "lvgl_tick"
     };
-    esp_timer_handle_t lvgl_tick_timer = NULL;
+    
     esp_err_t err = esp_timer_create(&lvgl_tick_timer_args, &lvgl_tick_timer);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "esp_timer_create failed");
@@ -76,7 +107,7 @@ static esp_err_t install_lvgl_tick_timer(lv_display_t *out_display) {
     err = esp_timer_start_periodic(lvgl_tick_timer, LVGL_TICK_PERIOD_MS * 1000);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "esp_timer_start_periodic failed");
-        return err;
+        goto cleanup;
     }
 
     const esp_lcd_panel_io_callbacks_t cbs = {
@@ -85,9 +116,19 @@ static esp_err_t install_lvgl_tick_timer(lv_display_t *out_display) {
     err = esp_lcd_panel_io_register_event_callbacks(io_handle, &cbs, out_display);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "esp_lcd_panel_io_register_event_callbacks failed");
-        return err;
+        goto cleanup;
     }
     return ESP_OK;
+
+cleanup:
+    {
+        esp_err_t inner_err;
+        inner_err = uninstall_lvgl_tick_timer();
+        if(inner_err != ESP_OK){
+            ESP_LOGE(TAG, "uninstall lvgl tick timer failed: %s", esp_err_to_name(inner_err));
+        }
+        return err;
+    }
 }
 
 esp_err_t init_lvgl(lv_display_t **out_display){
