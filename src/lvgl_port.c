@@ -36,6 +36,8 @@ extern esp_lcd_panel_handle_t panel_handle;
 extern esp_lcd_touch_handle_t tp;
 
 static esp_timer_handle_t lvgl_tick_timer = NULL;
+void *buf1 = NULL;
+void *buf2 = NULL;
 
 
 static void my_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map){
@@ -88,7 +90,7 @@ static esp_err_t uninstall_lvgl_tick_timer(){
     }
     
     lvgl_tick_timer = NULL;
-    
+
     return ESP_OK;
 }
 
@@ -131,7 +133,33 @@ cleanup:
     }
 }
 
+esp_err_t deinit_lvgl(lv_display_t **out_display){
+    if(*out_display != NULL){
+        esp_err_t err;
+
+        err = uninstall_lvgl_tick_timer();
+        if(err != ESP_OK){
+            ESP_LOGE(TAG, "uninstall lvgl tick timer failed: %s", esp_err_to_name(err));
+            return err;
+        }
+
+        lv_display_delete(*out_display);
+        *out_display = NULL;
+    }
+
+    if(buf2 != NULL){
+        free(buf2);
+        buf2 = NULL;
+    }
+    if(buf1 != NULL){
+        free(buf1);
+        buf1 = NULL;
+    }
+    return ESP_OK;
+}
+
 esp_err_t init_lvgl(lv_display_t **out_display){
+    esp_err_t err;
     if(out_display == NULL){
         return ESP_ERR_INVALID_ARG;
     }
@@ -143,13 +171,15 @@ esp_err_t init_lvgl(lv_display_t **out_display){
     }
     size_t draw_buffer_sz = CONFIG_LCD_H_RES * LVGL_DRAW_BUF_LINES * sizeof(lv_color16_t);
 
-    void *buf1 = spi_bus_dma_memory_alloc(LCD_HOST, draw_buffer_sz, 0);
+    buf1 = spi_bus_dma_memory_alloc(LCD_HOST, draw_buffer_sz, 0);
     if(buf1 == NULL){
-        return ESP_ERR_NO_MEM;
+        err = ESP_ERR_NO_MEM;
+        goto cleanup;
     }
-    void *buf2 = spi_bus_dma_memory_alloc(LCD_HOST, draw_buffer_sz, 0);
+    buf2 = spi_bus_dma_memory_alloc(LCD_HOST, draw_buffer_sz, 0);
     if(buf2 == NULL){
-        return ESP_ERR_NO_MEM;
+        err = ESP_ERR_NO_MEM;
+        goto cleanup;
     }
 
     lv_display_set_buffers(*out_display, buf1, buf2, draw_buffer_sz, LV_DISPLAY_RENDER_MODE_PARTIAL);
@@ -157,13 +187,23 @@ esp_err_t init_lvgl(lv_display_t **out_display){
     lv_display_set_color_format(*out_display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(*out_display, my_flush_cb);
 
-    esp_err_t err = install_lvgl_tick_timer(*out_display);
+    err = install_lvgl_tick_timer(*out_display);
     if(err != ESP_OK){
-        ESP_LOGE(TAG, "install_lvgl_tick_timer failed");
-        return err;
+        ESP_LOGE(TAG, "install lvgl tick timer failed");
+        goto cleanup;
     }
 
     return ESP_OK;
+
+cleanup:
+    {
+        esp_err_t inner_err;
+        inner_err = deinit_lvgl(out_display);
+        if(inner_err != ESP_OK){
+            ESP_LOGE(TAG, "deinit lvgl failed: %s", esp_err_to_name(inner_err));
+        }
+        return err;
+    }
 }
 
 
