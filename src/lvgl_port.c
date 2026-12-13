@@ -29,6 +29,8 @@ static const char *TAG = "lvgl_port";
 extern esp_lcd_panel_io_handle_t io_handle;
 extern esp_lcd_panel_handle_t panel_handle;
 
+static lv_indev_t *touch_indev = NULL;
+
 #define LVGL_DRAW_BUF_LINES 20
 #define LVGL_TICK_PERIOD_MS 1
 
@@ -227,15 +229,30 @@ static void my_touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data){
 }
 
 esp_err_t register_lvgl_touch(lv_display_t *display){
-    lv_indev_t *indev = lv_indev_create();
+    if(display == NULL){
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if(touch_indev != NULL){
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    touch_indev = lv_indev_create();
     
-    if(indev == NULL){
+    if(touch_indev == NULL){
         return ESP_ERR_NO_MEM;
     }
     
-    lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_display(indev, display);
-    lv_indev_set_user_data(indev, tp);
-    lv_indev_set_read_cb(indev, my_touch_read_cb);
+    lv_indev_set_type(touch_indev, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_display(touch_indev, display);
+    lv_indev_set_user_data(touch_indev, tp);
+    lv_indev_set_read_cb(touch_indev, my_touch_read_cb);
     return ESP_OK;
+}
+
+void unregister_lvgl_touch(){
+    if(touch_indev != NULL){
+        lv_indev_delete(touch_indev);
+        touch_indev = NULL;
+    }
 }

@@ -6,5 +6,6 @@
 
 esp_err_t init_lvgl(lv_display_t **out_display);
 esp_err_t register_lvgl_touch(lv_display_t *display);
+void unresigter_lvgl_touch();
 
 #endif
