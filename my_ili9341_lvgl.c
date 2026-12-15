@@ -1,5 +1,6 @@
 #include "my_ili9341_lvgl.h"
 
+#include "freertos/idf_additions.h"
 #include "lcd_panel.h"
 #include "lcd_touch.h"
 #include "lvgl_port.h"
@@ -28,6 +29,8 @@ esp_lcd_panel_handle_t panel_handle;
 
 esp_lcd_panel_io_handle_t tp_io_handle ;
 esp_lcd_touch_handle_t tp;
+
+static TaskHandle_t lvgl_port_task_handle = NULL;
 
 
 esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
@@ -73,7 +76,7 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
         8192,
         NULL,
         2,
-        NULL
+        &lvgl_port_task_handle
     );
     if(res != pdPASS){
         ESP_LOGE(TAG, "lvgl_port_task cration failed");
@@ -92,7 +95,12 @@ esp_err_t my_ili9341_lvgl_deinit(lv_display_t **out_display){
     esp_err_t err;
 
     _lock_acquire(&lvgl_api_lock);
-    
+
+    if(lvgl_port_task_handle != NULL){
+        vTaskDelete(lvgl_port_task_handle);
+        lvgl_port_task_handle = NULL;
+    }
+
     err = deinit_lvgl(out_display);
     if(err != ESP_OK){
         goto exit;
