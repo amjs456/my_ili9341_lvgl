@@ -17,6 +17,5 @@ extern _lock_t lvgl_api_lock;
 
 esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display);
 esp_err_t my_ili9341_lvgl_deinit(lv_display_t **out_display);
-void lvgl_port_task(void *arg);
 
 #endif

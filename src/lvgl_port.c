@@ -26,6 +26,7 @@
 
 static const char *TAG = "lvgl_port";
 
+_lock_t lvgl_api_lock;
 extern esp_lcd_panel_io_handle_t io_handle;
 extern esp_lcd_panel_handle_t panel_handle;
 
@@ -132,6 +133,13 @@ cleanup:
             ESP_LOGE(TAG, "uninstall lvgl tick timer failed: %s", esp_err_to_name(inner_err));
         }
         return err;
+    }
+}
+
+static void unregister_lvgl_touch(){
+    if(touch_indev != NULL){
+        lv_indev_delete(touch_indev);
+        touch_indev = NULL;
     }
 }
 
@@ -280,9 +288,15 @@ esp_err_t register_lvgl_touch(lv_display_t *display){
     return ESP_OK;
 }
 
-void unregister_lvgl_touch(){
-    if(touch_indev != NULL){
-        lv_indev_delete(touch_indev);
-        touch_indev = NULL;
+
+void lvgl_port_task(void *arg){
+    uint32_t time_till_next_ms = 0;
+    while(1){
+        _lock_acquire(&lvgl_api_lock);
+        time_till_next_ms = lv_timer_handler();
+        _lock_release(&lvgl_api_lock);
+        time_till_next_ms = MAX(time_till_next_ms, LVGL_TASK_MIN_DELAY_MS);
+        time_till_next_ms = MIN(time_till_next_ms, LVGL_TASK_MAX_DELAY_MS);
+        usleep(1000 * time_till_next_ms);
     }
 }

@@ -21,7 +21,6 @@ void app_main(void)
     lv_display_t *display = NULL;
 
     ESP_ERROR_CHECK(my_ili9341_lvgl_init(&display));
-    xTaskCreate(lvgl_port_task, "LVGL", 8 * 1024, NULL, 2, NULL);
 
     _lock_acquire(&lvgl_api_lock);
     example_lvgl_demo_ui(display);

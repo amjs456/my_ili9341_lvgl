@@ -12,6 +12,7 @@
 #include "misc/lv_timer.h"
 #include "misc/lv_types.h"
 #include "lvgl.h"
+#include "portmacro.h"
 #include "sys/lock.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -21,7 +22,7 @@
 
 static const char *TAG = "my_ili9341_lvgl";
 
-_lock_t lvgl_api_lock;
+extern _lock_t lvgl_api_lock;
 esp_lcd_panel_io_handle_t io_handle;
 esp_lcd_panel_handle_t panel_handle;
 
@@ -65,6 +66,19 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
         ESP_LOGE(TAG, "register_lvgl_touch failed: %s", esp_err_to_name(err));
         return err;
     }
+
+    BaseType_t res = xTaskCreate(
+        lvgl_port_task,
+        "lvgl_port_task",
+        8192,
+        NULL,
+        2,
+        NULL
+    );
+    if(res != pdPASS){
+        ESP_LOGE(TAG, "lvgl_port_task cration failed");
+        return ESP_ERR_NO_MEM;
+    }
     
     return ESP_OK;
 }
@@ -100,16 +114,4 @@ esp_err_t my_ili9341_lvgl_deinit(lv_display_t **out_display){
 exit:
     _lock_release(&lvgl_api_lock);
     return err;
-}
-
-void lvgl_port_task(void *arg){
-    uint32_t time_till_next_ms = 0;
-    while(1){
-        _lock_acquire(&lvgl_api_lock);
-        time_till_next_ms = lv_timer_handler();
-        _lock_release(&lvgl_api_lock);
-        time_till_next_ms = MAX(time_till_next_ms, LVGL_TASK_MIN_DELAY_MS);
-        time_till_next_ms = MIN(time_till_next_ms, LVGL_TASK_MAX_DELAY_MS);
-        usleep(1000 * time_till_next_ms);
-    }
 }
