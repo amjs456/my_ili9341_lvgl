@@ -112,13 +112,17 @@ esp_err_t my_ili9341_lvgl_deinit(lv_display_t **out_display){
         goto exit;
     }
 
-    err = lcd_touch_uninstall();
-    if(err != ESP_OK){
+    esp_err_t lcd_touch_err = lcd_touch_uninstall();
+    
+    esp_err_t lcd_panel_err = deinit_lcd_panel();
+    
+    if(lcd_touch_err != ESP_OK){
+        err = lcd_touch_err;
         goto exit;
     }
 
-    err = deinit_lcd_panel();
-    if(err != ESP_OK){
+    if(lcd_panel_err != ESP_OK){
+        err = lcd_panel_err;
         goto exit;
     }
 
