@@ -1,5 +1,7 @@
 #include "lvgl_port.h"
 
+#include "lcd_panel.h"
+#include "lcd_touch.h"
 #include "my_ili9341_lvgl.h"
 
 #include "display/lv_display.h"
@@ -27,16 +29,12 @@
 static const char *TAG = "lvgl_port";
 
 _lock_t lvgl_api_lock;
-extern esp_lcd_panel_io_handle_t io_handle;
-extern esp_lcd_panel_handle_t panel_handle;
 
 static lv_indev_t *touch_indev = NULL;
 
 #define LVGL_DRAW_BUF_LINES 20
 #define LVGL_TICK_PERIOD_MS 1
 
-
-extern esp_lcd_touch_handle_t tp;
 
 static esp_timer_handle_t lvgl_tick_timer = NULL;
 void *buf1 = NULL;
@@ -51,7 +49,7 @@ static void my_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_m
     int offsety2 = area->y2;
 
     lv_draw_sw_rgb565_swap(px_map, (offsetx2 + 1 - offsetx1) * (offsety2 + 1 - offsety1));
-    esp_err_t err = esp_lcd_panel_draw_bitmap(panel_handle, offsetx1,  offsety1, offsetx2 + 1, offsety2 + 1, px_map);
+    esp_err_t err = esp_lcd_panel_draw_bitmap(get_lcd_panel_handle(), offsetx1,  offsety1, offsetx2 + 1, offsety2 + 1, px_map);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "esp_lcd_panel_draw_bitmap failed: %s", esp_err_to_name(err));
         lv_display_flush_ready(disp);
@@ -118,7 +116,7 @@ static esp_err_t install_lvgl_tick_timer(lv_display_t *out_display) {
     const esp_lcd_panel_io_callbacks_t cbs = {
         .on_color_trans_done = notify_lvgl_flush_ready,
     };
-    err = esp_lcd_panel_io_register_event_callbacks(io_handle, &cbs, out_display);
+    err = esp_lcd_panel_io_register_event_callbacks(get_lcd_panel_io_handle(), &cbs, out_display);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "esp_lcd_panel_io_register_event_callbacks failed");
         goto cleanup;
@@ -159,10 +157,10 @@ esp_err_t deinit_lvgl(lv_display_t **out_display){
             return err;
         }
 
-        if(io_handle != NULL){
+        if(get_lcd_panel_io_handle() != NULL){
             // キューに残っている画像データの転送の完了を待つ
             err = esp_lcd_panel_io_tx_param(
-                io_handle, 
+                get_lcd_panel_io_handle(), 
                 -1, 
                 NULL, 
                 0
@@ -174,7 +172,7 @@ esp_err_t deinit_lvgl(lv_display_t **out_display){
             //コールバック関数の登録解除
             const esp_lcd_panel_io_callbacks_t cbs = {0};
             err = esp_lcd_panel_io_register_event_callbacks(
-                io_handle, 
+                get_lcd_panel_io_handle(), 
                 &cbs,
                 NULL
             );
@@ -223,7 +221,7 @@ esp_err_t init_lvgl(lv_display_t **out_display){
     }
 
     lv_display_set_buffers(*out_display, buf1, buf2, draw_buffer_sz, LV_DISPLAY_RENDER_MODE_PARTIAL);
-    lv_display_set_user_data(*out_display, panel_handle);
+    lv_display_set_user_data(*out_display, get_lcd_panel_handle());
     lv_display_set_color_format(*out_display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(*out_display, my_flush_cb);
 
@@ -283,7 +281,7 @@ esp_err_t register_lvgl_touch(lv_display_t *display){
     
     lv_indev_set_type(touch_indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_display(touch_indev, display);
-    lv_indev_set_user_data(touch_indev, tp);
+    lv_indev_set_user_data(touch_indev, get_tp());
     lv_indev_set_read_cb(touch_indev, my_touch_read_cb);
     return ESP_OK;
 }
