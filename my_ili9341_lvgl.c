@@ -38,12 +38,16 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
         return ESP_ERR_INVALID_ARG;
     }
 
+    if(lvgl_port_task_handle != NULL){
+        return ESP_ERR_INVALID_STATE;
+    }
+
     *out_display = NULL;
 
     esp_err_t err = init_lcd_panel();
     if(err != ESP_OK){
         ESP_LOGE(TAG, "init_lcd_panel failed");
-        return err;
+        goto cleanup;
     }
 
     io_handle = get_lcd_panel_io_handle();
@@ -52,7 +56,7 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
     err = lcd_touch_install();
     if(err != ESP_OK){
         ESP_LOGE(TAG, "lcd_touch_install failed: %s", esp_err_to_name(err));
-        return err;
+        goto cleanup;
     }
 
     tp_io_handle = get_tp_io_handle();
@@ -61,13 +65,13 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
     err = init_lvgl(out_display);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "init_lvgl failed");
-        return err;
+        goto cleanup;
     }
 
     err = register_lvgl_touch(*out_display);
     if(err != ESP_OK){
         ESP_LOGE(TAG, "register_lvgl_touch failed: %s", esp_err_to_name(err));
-        return err;
+        goto cleanup;
     }
 
     BaseType_t res = xTaskCreate(
@@ -80,10 +84,21 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
     );
     if(res != pdPASS){
         ESP_LOGE(TAG, "lvgl_port_task cration failed");
-        return ESP_ERR_NO_MEM;
+        err = ESP_ERR_NO_MEM;
+        goto cleanup;
     }
     
     return ESP_OK;
+
+cleanup:
+    {
+        esp_err_t inner_err;
+        inner_err = my_ili9341_lvgl_deinit(out_display);
+        if(inner_err != ESP_OK){
+            ESP_LOGE(TAG, "my_ili9341_lvgl_deinit failed: %s", esp_err_to_name(inner_err));
+        }
+        return err;
+    }
 }
 
 
