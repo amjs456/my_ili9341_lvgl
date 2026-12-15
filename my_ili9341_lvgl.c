@@ -69,6 +69,39 @@ esp_err_t my_ili9341_lvgl_init(lv_display_t **out_display){
     return ESP_OK;
 }
 
+
+esp_err_t my_ili9341_lvgl_deinit(lv_display_t **out_display){
+    if(out_display == NULL){
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    esp_err_t err;
+
+    _lock_acquire(&lvgl_api_lock);
+    
+    err = deinit_lvgl(out_display);
+    if(err != ESP_OK){
+        goto exit;
+    }
+
+    err = lcd_touch_uninstall();
+    if(err != ESP_OK){
+        goto exit;
+    }
+
+    tp = NULL;
+    tp_io_handle = NULL;
+
+    err = deinit_lcd_panel();
+    if(err != ESP_OK){
+        goto exit;
+    }
+
+exit:
+    _lock_release(&lvgl_api_lock);
+    return err;
+}
+
 void lvgl_port_task(void *arg){
     uint32_t time_till_next_ms = 0;
     while(1){

@@ -136,13 +136,43 @@ cleanup:
 }
 
 esp_err_t deinit_lvgl(lv_display_t **out_display){
+    if(out_display == NULL){
+        return ESP_ERR_INVALID_ARG;
+    }
+
     if(*out_display != NULL){
         esp_err_t err;
+
+        unregister_lvgl_touch();
 
         err = uninstall_lvgl_tick_timer();
         if(err != ESP_OK){
             ESP_LOGE(TAG, "uninstall lvgl tick timer failed: %s", esp_err_to_name(err));
             return err;
+        }
+
+        if(io_handle != NULL){
+            // キューに残っている画像データの転送の完了を待つ
+            err = esp_lcd_panel_io_tx_param(
+                io_handle, 
+                -1, 
+                NULL, 
+                0
+            );
+            if(err != ESP_OK){
+                return err;
+            }
+
+            //コールバック関数の登録解除
+            const esp_lcd_panel_io_callbacks_t cbs = {0};
+            err = esp_lcd_panel_io_register_event_callbacks(
+                io_handle, 
+                &cbs,
+                NULL
+            );
+            if(err != ESP_OK){
+                return err;
+            }
         }
 
         lv_display_delete(*out_display);
