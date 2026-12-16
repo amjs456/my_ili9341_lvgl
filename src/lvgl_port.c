@@ -183,6 +183,7 @@ esp_err_t deinit_lvgl(lv_display_t **out_display){
 
         lv_display_delete(*out_display);
         *out_display = NULL;
+        lv_deinit();
     }
 
     if(buf2 != NULL){
