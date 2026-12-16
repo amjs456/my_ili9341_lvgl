@@ -31,7 +31,7 @@ esp_lcd_touch_handle_t get_tp(){
     return tp;
 }
 
-static esp_lcd_touch_config_t tp_cfg = {
+static const esp_lcd_touch_config_t tp_cfg = {
     .x_max = CONFIG_LCD_H_RES,
     .y_max = CONFIG_LCD_V_RES,
     .rst_gpio_num = -1,
@@ -44,7 +44,7 @@ static esp_lcd_touch_config_t tp_cfg = {
 };
 
 
-static spi_bus_config_t touch_bus_config = {
+static const spi_bus_config_t touch_bus_config = {
     .sclk_io_num = CONFIG_ILI9341_TOUCH_CLK,
     .mosi_io_num = CONFIG_ILI9341_TOUCH_DIN,
     .miso_io_num = CONFIG_ILI9341_TOUCH_DO,

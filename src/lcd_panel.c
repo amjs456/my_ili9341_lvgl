@@ -33,7 +33,7 @@ esp_lcd_panel_handle_t get_lcd_panel_handle(){
     return panel_handle;
 }
 
-static spi_bus_config_t bus_config = {
+static const spi_bus_config_t bus_config = {
     .sclk_io_num = CONFIG_ILI9341_SPI_SCK_GPIO,
     .mosi_io_num = CONFIG_ILI9341_SPI_MOSI_GPIO,
     .miso_io_num = CONFIG_ILI9341_SPI_MISO_GPIO,
@@ -43,7 +43,7 @@ static spi_bus_config_t bus_config = {
 };
 
 
-static esp_lcd_panel_io_spi_config_t io_config = {
+static const esp_lcd_panel_io_spi_config_t io_config = {
     .dc_gpio_num = CONFIG_ILI9341_SPI_DC_GPIO,
     .cs_gpio_num = CONFIG_ILI9341_SPI_CS_GPIO,
     .pclk_hz = CONFIG_LCD_PIXEL_CLOCK_HZ,
@@ -54,7 +54,7 @@ static esp_lcd_panel_io_spi_config_t io_config = {
 };
 
 
-static esp_lcd_panel_dev_config_t panel_config = {
+static const esp_lcd_panel_dev_config_t panel_config = {
     .reset_gpio_num = CONFIG_ILI9341_SPI_RST_GPIO,
     .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_BGR,
     .bits_per_pixel = 16,
