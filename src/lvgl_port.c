@@ -11,7 +11,6 @@
 #include "esp_err.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
-#include "esp_lcd_touch.h"
 #include "esp_lcd_types.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -278,7 +277,6 @@ esp_err_t register_lvgl_touch(lv_display_t *display){
     
     lv_indev_set_type(touch_indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_display(touch_indev, display);
-    lv_indev_set_user_data(touch_indev, get_tp());
     lv_indev_set_read_cb(touch_indev, my_touch_read_cb);
     return ESP_OK;
 }

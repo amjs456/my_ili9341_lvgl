@@ -5,9 +5,7 @@
 #include "driver/spi_common.h"
 #include "esp_err.h"
 #include "esp_lcd_io_spi.h"
-#include "esp_lcd_touch.h"
 #include "esp_lcd_touch_xpt2046.h"
-#include "esp_lcd_types.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
 #include "stdio.h"
@@ -15,6 +13,8 @@
 #include <stdint.h>
 #include <sys/param.h>
 #include <sys/unistd.h>
+#include <stdint.h>
+#include <stdbool.h>
 
 static const char *TAG = "lcd_touch";
 
@@ -23,13 +23,6 @@ static esp_lcd_touch_handle_t tp;
 
 static bool spi_bus_initialized = false;
 
-esp_lcd_panel_io_handle_t get_tp_io_handle(){
-    return tp_io_handle;
-}
-
-esp_lcd_touch_handle_t get_tp(){
-    return tp;
-}
 
 static const esp_lcd_touch_config_t tp_cfg = {
     .x_max = CONFIG_LCD_H_RES,

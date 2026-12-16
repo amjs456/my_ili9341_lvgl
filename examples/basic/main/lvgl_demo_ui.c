@@ -2,70 +2,16 @@
  * XPT2046 touch orientation test UI for:
  *   amjs456/my_ili9341_lvgl/examples/basic/main/lvgl_demo_ui.c
  * LVGL 9, 320x240 landscape.
- *
- * Note: assumes the first LVGL POINTER input device was registered by
- * my_ili9341_lvgl.c with its user_data set to esp_lcd_touch_handle_t.
  */
 #include "lvgl.h"
-#include "esp_lcd_touch.h"
-#include "esp_err.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
 static lv_indev_t *s_indev;
-static esp_lcd_touch_handle_t s_touch;
 static lv_obj_t *s_coord_label;
 static lv_obj_t *s_marker;
-static lv_obj_t *s_button_labels[3];
-static lv_obj_t *s_buttons[3];
-static bool s_swap_xy;
-static bool s_mirror_x;
-static bool s_mirror_y;
-static const int s_button_ids[3] = {0, 1, 2};
 
-static void update_button_labels(void)
-{
-    const bool values[3] = {s_swap_xy, s_mirror_x, s_mirror_y};
-    const char *names[3] = {"swap_xy", "mirror_x", "mirror_y"};
-
-    for (int i = 0; i < 3; i++) {
-        lv_label_set_text_fmt(s_button_labels[i], "%s\n%d", names[i], values[i] ? 1 : 0);
-        lv_obj_center(s_button_labels[i]);
-        lv_obj_set_style_bg_color(s_buttons[i],
-                                  values[i] ? lv_palette_main(LV_PALETTE_GREEN)
-                                            : lv_palette_main(LV_PALETTE_GREY),
-                                  LV_PART_MAIN);
-    }
-}
-
-static void button_clicked(lv_event_t *e)
-{
-    if (!s_touch) return;
-
-    int which = *(const int *)lv_event_get_user_data(e);
-    esp_err_t err = ESP_OK;
-
-    if (which == 0) {
-        bool next = !s_swap_xy;
-        err = esp_lcd_touch_set_swap_xy(s_touch, next);
-        if (err == ESP_OK) s_swap_xy = next;
-    } else if (which == 1) {
-        bool next = !s_mirror_x;
-        err = esp_lcd_touch_set_mirror_x(s_touch, next);
-        if (err == ESP_OK) s_mirror_x = next;
-    } else if (which == 2) {
-        bool next = !s_mirror_y;
-        err = esp_lcd_touch_set_mirror_y(s_touch, next);
-        if (err == ESP_OK) s_mirror_y = next;
-    }
-
-    if (err == ESP_OK) {
-        update_button_labels();
-    } else {
-        lv_label_set_text_fmt(s_coord_label, "Setting error: %s", esp_err_to_name(err));
-    }
-}
 
 static void touch_position_timer(lv_timer_t *timer)
 {
@@ -120,9 +66,7 @@ void example_lvgl_demo_ui(lv_display_t *disp)
             break;
         }
     }
-    if (s_indev) {
-        s_touch = (esp_lcd_touch_handle_t)lv_indev_get_user_data(s_indev);
-    }
+
 
     lv_obj_t *title = lv_label_create(scr);
     lv_label_set_text(title, "XPT2046 TOUCH TEST (320x240)");
@@ -144,27 +88,7 @@ void example_lvgl_demo_ui(lv_display_t *disp)
     create_corner(scr, "BL", 18, 170);
     create_corner(scr, "BR", 301, 170);
 
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn = lv_button_create(scr);
-        lv_obj_set_size(btn, 100, 43);
-        lv_obj_set_pos(btn, 4 + i * 106, 194);
-        lv_obj_set_style_pad_all(btn, 0, 0);
-        lv_obj_add_event_cb(btn, button_clicked, LV_EVENT_CLICKED,
-                            (void *)&s_button_ids[i]);
-        s_buttons[i] = btn;
-        s_button_labels[i] = lv_label_create(btn);
-        lv_obj_set_style_text_align(s_button_labels[i], LV_TEXT_ALIGN_CENTER, 0);
-    }
-
-    /* Use the driver's *actual* starting orientation. */
-    if (s_touch) {
-        esp_lcd_touch_get_swap_xy(s_touch, &s_swap_xy);
-        esp_lcd_touch_get_mirror_x(s_touch, &s_mirror_x);
-        esp_lcd_touch_get_mirror_y(s_touch, &s_mirror_y);
-    } else {
-        lv_label_set_text(s_coord_label, "ERROR: touch device not found");
-    }
-    update_button_labels();
+    
 
     /* Create last so the red marker stays visible above other widgets. */
     s_marker = lv_obj_create(scr);
@@ -176,5 +100,5 @@ void example_lvgl_demo_ui(lv_display_t *disp)
     lv_obj_remove_flag(s_marker, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(s_marker, LV_OBJ_FLAG_HIDDEN);
 
-    if (s_indev && s_touch) lv_timer_create(touch_position_timer, 30, NULL);
+    if (s_indev) lv_timer_create(touch_position_timer, 30, NULL);
 }
