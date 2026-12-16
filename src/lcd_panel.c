@@ -174,6 +174,8 @@ esp_err_t deinit_lcd_panel(void){
 
 
 esp_err_t init_lcd_panel(void){
+    if(io_handle != NULL || panel_handle != NULL || spi_bus_initialized) return ESP_ERR_INVALID_STATE;
+
     esp_err_t err = init_spi_bus();
     if(err != ESP_OK) {
         ESP_LOGE(TAG, "init_spi_bus failed");
