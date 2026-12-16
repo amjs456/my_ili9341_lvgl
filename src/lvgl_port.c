@@ -1,5 +1,6 @@
 #include "lvgl_port.h"
 
+#include "core/lv_obj_style.h"
 #include "lcd_panel.h"
 #include "lcd_touch.h"
 #include "my_ili9341_lvgl.h"
@@ -247,20 +248,15 @@ cleanup:
 
 
 static void my_touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data){
-    esp_lcd_touch_handle_t touch = lv_indev_get_user_data(indev);
-    uint16_t x = 0;
-    uint16_t y = 0;
-    uint8_t count = 0;
+    lcd_touch_data_t touch_data;
+    esp_err_t err = lcd_touch_read(&touch_data);
 
-    esp_err_t err = esp_lcd_touch_read_data(touch);
-
-    if(err == ESP_OK && esp_lcd_touch_get_coordinates(touch, &x, &y, NULL, &count, 1) && count > 0){
-        x = (x - 29) * 283 / 188 + 18;
-        y = (y - 111) * 90 / 110 + 80;
-        data->point.x = x;
-        data->point.y = y;
+    if(err == ESP_OK && touch_data.pressed){
+        data->point.x = touch_data.x;
+        data->point.y = touch_data.y;
         data->state = LV_INDEV_STATE_PRESSED;
     } else {
+        
         data->state = LV_INDEV_STATE_RELEASED;
     }
 }

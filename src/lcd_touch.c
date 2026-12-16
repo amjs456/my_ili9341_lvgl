@@ -53,6 +53,39 @@ static const spi_bus_config_t touch_bus_config = {
     .max_transfer_sz = 64,
 };
 
+
+esp_err_t lcd_touch_read(lcd_touch_data_t *data){
+    if(data == NULL){
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    *data = (lcd_touch_data_t){0};
+
+    if(tp == NULL){
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    uint16_t raw_x = 0;
+    uint16_t raw_y = 0;
+    uint8_t count = 0;
+
+    esp_err_t err = esp_lcd_touch_read_data(tp);
+
+    if(err != ESP_OK) return err;
+
+    if(esp_lcd_touch_get_coordinates(tp, &raw_x, &raw_y, NULL, &count, 1) > 0){
+        int32_t x = ((int32_t)raw_x - 29) * 283 / 188 + 18;
+        int32_t y = ((int32_t)raw_y - 111) * 90 / 110 + 80;
+
+        data->x = x;
+        data->y = y;
+        data->pressed = true;
+    }
+
+    return ESP_OK;
+}
+
+
 esp_err_t lcd_touch_install(){
     if(spi_bus_initialized || tp_io_handle != NULL || tp != NULL) return ESP_ERR_INVALID_STATE;
 
